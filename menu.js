@@ -104,6 +104,6 @@ const NEGOCIO = { nombre:'Los Antojos del Patrón', sub:'Chalupas Poblanas', tel
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
 const ESTADO0 = { agotados:{}, insumos:[], promos:[], menu:null };
 async function cargarEstado(pin){
-  try{ const r = await fetch('/api/estado', pin ? {headers:{'x-pin':pin}} : undefined); if(r.ok){ const j = await r.json(); return {...ESTADO0, ...j}; } }catch(e){}
+  try{ const r = await fetch('/api/estado', {cache:'no-store', ...(pin ? {headers:{'x-pin':pin}} : {})}); if(r.ok){ const j = await r.json(); return {...ESTADO0, ...j}; } }catch(e){}
   try{ return {...ESTADO0, ...JSON.parse(localStorage.getItem('antojos_estado')||'{}')}; }catch(e){ return {...ESTADO0}; }
 }

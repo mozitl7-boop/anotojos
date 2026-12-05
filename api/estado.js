@@ -39,10 +39,16 @@ module.exports = async (req, res) => {
   const T = U.replace(/\/+$/, '') + '/rest/v1/estado_menu';
   try {
     if (req.method === 'GET') {
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.setHeader('Vary', 'x-pin');
       const r = await fetch(T + '?id=eq.1&select=datos', { headers: H });
+      if (!r.ok) {
+        const error = await errorSupabase(r);
+        console.error('Supabase estado_menu read failed', { status: r.status, code: error.code, message: error.message });
+        return res.status(502).json({ error: error.message, code: error.code });
+      }
       const [f] = await r.json();
       const d = f ? f.datos : {};
-      res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=60');
       // El inventario es privado; el menú, agotados y promociones son públicos.
       return res.json({ agotados: d.agotados || {}, promos: d.promos || [], menu: d.menu || null, ...(req.headers['x-pin'] === PIN ? { insumos: d.insumos || [] } : {}) });
     }

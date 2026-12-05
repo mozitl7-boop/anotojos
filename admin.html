@@ -51,9 +51,10 @@ th{color:var(--mu);font-weight:600;font-size:13px}.low{color:var(--ro);font-weig
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="menu.js"></script>
 <script>
-const $=id=>document.getElementById(id);let E,PIN='',remoto=false;
+const $=id=>document.getElementById(id);let E,PIN='';
 const msg=t=>{$('msg').textContent=t;$('msg').classList.remove('hide');setTimeout(()=>$('msg').classList.add('hide'),2800)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function errorRespuesta(r){try{const data=await r.json();return data.error||`Error HTTP ${r.status}`}catch(e){return `Error HTTP ${r.status}`}}
 async function guardar(){
   localStorage.setItem('antojos_estado',JSON.stringify(E));
   try{const r=await fetch('/api/estado',{method:'POST',headers:{'Content-Type':'application/json','x-pin':PIN},body:JSON.stringify(E)});
@@ -63,10 +64,15 @@ async function guardar(){
     if(r.status!==404&&r.status!==503){msg(`${response.error||'No se pudieron publicar los cambios'}${response.code?` (${response.code})`:` (HTTP ${r.status})`}`);$('est').textContent='Error al publicar';return false}}catch(e){}
   msg('Guardado solo en este dispositivo. Conecta la base de datos para publicar.');$('est').textContent='Sin publicar';return false}
 $('entrar').onclick=async()=>{PIN=$('pin').value;
-  try{const r=await fetch('/api/estado',{method:'POST',headers:{'Content-Type':'application/json','x-pin':PIN,'x-verificar':'1'}});
-    if(r.status===401)return msg('PIN incorrecto');remoto=r.ok}catch(e){}
-  if(!remoto&&!PIN)return msg('Escribe un PIN');
-  E=await cargarEstado(PIN);
+  if(!PIN)return msg('Escribe un PIN');
+  try{
+    const check=await fetch('/api/estado',{method:'POST',headers:{'Content-Type':'application/json','x-pin':PIN,'x-verificar':'1'},cache:'no-store'});
+    if(check.status===401)return msg('PIN incorrecto');
+    if(!check.ok)return msg(await errorRespuesta(check));
+    const response=await fetch('/api/estado',{headers:{'x-pin':PIN},cache:'no-store'});
+    if(!response.ok)return msg(`No se pudo cargar el estado publicado: ${await errorRespuesta(response)}`);
+    E={...ESTADO0,...await response.json()};
+  }catch(e){return msg('No se pudo conectar para cargar los cambios publicados')}
   E.menu=MENU.map(section=>{
     const saved=Array.isArray(E.menu)?E.menu.find(item=>item.k===section.k):null;
     return {...section,items:saved&&Array.isArray(saved.items)?saved.items.map(item=>({...item})):section.items.map(item=>({...item}))};
