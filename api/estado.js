@@ -1,12 +1,22 @@
 // Estado público del menú (agotados, insumos, promos) guardado en Supabase.
 // Variables en Vercel: SUPABASE_URL, SUPABASE_SERVICE_KEY, ADMIN_PIN
 const U = process.env.SUPABASE_URL, K = process.env.SUPABASE_SERVICE_KEY, PIN = process.env.ADMIN_PIN;
-const H = { apikey: K, Authorization: 'Bearer ' + K, 'Content-Type': 'application/json' };
+const H = {
+  apikey: K,
+  ...(K && !K.startsWith('sb_secret_') ? { Authorization: 'Bearer ' + K } : {}),
+  'Content-Type': 'application/json'
+};
 const errorSupabase = async response => {
   let data = {};
   try { data = await response.json() || {}; } catch (e) {}
   const code = data && data.code || '';
   const message = data && typeof data.message === 'string' ? data.message.slice(0, 240) : '';
+  if (code === '42501') {
+    return {
+      code,
+      message: `Postgres rechazó la operación por permisos${message ? `: ${message}` : '.'} Verifica que SUPABASE_SERVICE_KEY sea una clave service_role/secret (no anon/publishable) y que Vercel tenga desplegada la versión actual.`
+    };
+  }
   if (response.status === 401 || response.status === 403) {
     return { code, message: 'Supabase rechazó la clave. Verifica SUPABASE_SERVICE_KEY en Vercel.' };
   }
