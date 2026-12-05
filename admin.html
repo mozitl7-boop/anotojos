@@ -58,8 +58,9 @@ async function guardar(){
   localStorage.setItem('antojos_estado',JSON.stringify(E));
   try{const r=await fetch('/api/estado',{method:'POST',headers:{'Content-Type':'application/json','x-pin':PIN},body:JSON.stringify(E)});
     if(r.ok){msg('Cambios publicados');$('est').textContent='Publicado en el menú';return true}
-    if(r.status===401){msg('PIN incorrecto');$('est').textContent='No publicado';return false}
-    if(r.status!==404&&r.status!==503){msg(`No se pudieron publicar los cambios (HTTP ${r.status})`);$('est').textContent='Error al publicar';return false}}catch(e){}
+    let response={};try{response=await r.json()}catch(e){}
+    if(r.status===401){msg(response.error||'PIN incorrecto');$('est').textContent='No publicado';return false}
+    if(r.status!==404&&r.status!==503){msg(`${response.error||'No se pudieron publicar los cambios'}${response.code?` (${response.code})`:` (HTTP ${r.status})`}`);$('est').textContent='Error al publicar';return false}}catch(e){}
   msg('Guardado solo en este dispositivo. Conecta la base de datos para publicar.');$('est').textContent='Sin publicar';return false}
 $('entrar').onclick=async()=>{PIN=$('pin').value;
   try{const r=await fetch('/api/estado',{method:'POST',headers:{'Content-Type':'application/json','x-pin':PIN,'x-verificar':'1'}});

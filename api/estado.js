@@ -2,6 +2,19 @@
 // Variables en Vercel: SUPABASE_URL, SUPABASE_SERVICE_KEY, ADMIN_PIN
 const U = process.env.SUPABASE_URL, K = process.env.SUPABASE_SERVICE_KEY, PIN = process.env.ADMIN_PIN;
 const H = { apikey: K, Authorization: 'Bearer ' + K, 'Content-Type': 'application/json' };
+const errorSupabase = async response => {
+  let data = {};
+  try { data = await response.json() || {}; } catch (e) {}
+  const code = data && data.code || '';
+  const message = data && typeof data.message === 'string' ? data.message.slice(0, 240) : '';
+  if (response.status === 401 || response.status === 403) {
+    return { code, message: 'Supabase rechazó la clave. Verifica SUPABASE_SERVICE_KEY en Vercel.' };
+  }
+  if (response.status === 404 || code === 'PGRST205' || code === '42P01') {
+    return { code, message: 'No se encontró estado_menu. Ejecuta supabase.sql en el proyecto indicado por SUPABASE_URL.' };
+  }
+  return { code, message: message || 'Supabase rechazó la solicitud.' };
+};
 const menuValido = menu => Array.isArray(menu) && menu.length <= 20 && menu.every(section =>
   section && typeof section.k === 'string' && section.k.length <= 80 &&
   typeof section.t === 'string' && section.t.length <= 120 &&
@@ -13,7 +26,7 @@ const menuValido = menu => Array.isArray(menu) && menu.length <= 20 && menu.ever
 );
 module.exports = async (req, res) => {
   if (!U || !K || !PIN) return res.status(503).json({ error: 'Servidor sin configurar' });
-  const T = U + '/rest/v1/estado_menu';
+  const T = U.replace(/\/+$/, '') + '/rest/v1/estado_menu';
   try {
     if (req.method === 'GET') {
       const r = await fetch(T + '?id=eq.1&select=datos', { headers: H });
@@ -31,14 +44,26 @@ module.exports = async (req, res) => {
       let menu = b.menu;
       if (menu === undefined) {
         const existing = await fetch(T + '?id=eq.1&select=datos', { headers: H });
-        if (!existing.ok) return res.status(502).json({ error: 'No se pudo leer el menú guardado' });
+        if (!existing.ok) {
+          const error = await errorSupabase(existing);
+          console.error('Supabase estado_menu read failed', { status: existing.status, code: error.code, message: error.message });
+          return res.status(502).json({ error: error.message, code: error.code });
+        }
         const [row] = await existing.json();
         menu = row && row.datos ? row.datos.menu || null : null;
       }
       const datos = { agotados: b.agotados || {}, promos: (b.promos || []).slice(0, 20), insumos: (b.insumos || []).slice(0, 500), menu };
       const r = await fetch(T, { method: 'POST', headers: { ...H, Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ id: 1, datos, actualizado: new Date().toISOString() }) });
-      return res.status(r.ok ? 200 : 502).json({ ok: r.ok });
+      if (!r.ok) {
+        const error = await errorSupabase(r);
+        console.error('Supabase estado_menu upsert failed', { status: r.status, code: error.code, message: error.message });
+        return res.status(502).json({ error: error.message, code: error.code });
+      }
+      return res.status(200).json({ ok: true });
     }
     res.status(405).end();
-  } catch (e) { res.status(500).json({ error: 'Error interno' }); }
+  } catch (e) {
+    console.error('estado_menu request failed', e);
+    res.status(500).json({ error: 'Error interno al guardar el menú.' });
+  }
 };
