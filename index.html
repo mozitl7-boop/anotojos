@@ -65,9 +65,9 @@ footer p{margin:6px 0}
 <script src="menu.js"></script>
 <script>
 const $ = id => document.getElementById(id), N = NEGOCIO;
-const SECCIONES = MENU.reduce((sections, section) => {
+const crearSecciones = menu => menu.reduce((sections, section) => {
   if (section.k === 'hamburguesas') {
-    const botanas = MENU.find(item => item.k === 'botanas');
+    const botanas = menu.find(item => item.k === 'botanas');
     sections.push({
       k:'hamburguesas-alitas',
       t:'Hamburguesas, alitas y papas',
@@ -97,13 +97,20 @@ const IMAGENES_CATEGORIA = {
 $('llamar').href = 'tel:+52'+N.tel; $('mapa').href = N.maps; $('res').href = N.maps;
 $('wa').href = 'https://wa.me/52'+N.tel+'?text='+encodeURIComponent('Hola, quiero hacer un pedido.');
 $('comp').onclick = async () => { try{ await navigator.share({title:N.nombre, url:location.href}); }catch(e){ try{ await navigator.clipboard.writeText(location.href); $('comp').textContent='Enlace copiado'; }catch(_){} } };
-$('nav').innerHTML = SECCIONES.map((s,i)=>`<a href="#${s.k}"${i===0?' class="on" aria-current="location"':''}><span class="category-image nav-thumb${s.k==='tortas'?' tortas-image':''}" aria-hidden="true"><img src="images/${IMAGENES_CATEGORIA[s.k]}" alt="" loading="lazy"></span><span class="nav-label">${s.t}</span></a>`).join('');
 (async()=>{
   const E = await cargarEstado();
+  if(Array.isArray(E.menu)){
+    E.menu.forEach(saved=>{
+      const section=MENU.find(item=>item.k===saved.k);
+      if(section&&Array.isArray(saved.items))section.items=saved.items;
+    });
+  }
+  const SECCIONES=crearSecciones(MENU);
+  $('nav').innerHTML = SECCIONES.map((s,i)=>`<a href="#${s.k}"${i===0?' class="on" aria-current="location"':''}><span class="category-image nav-thumb${s.k==='tortas'?' tortas-image':''}" aria-hidden="true"><img src="images/${IMAGENES_CATEGORIA[s.k]}" alt="" loading="lazy"></span><span class="nav-label">${s.t}</span></a>`).join('');
   $('promos').innerHTML = (E.promos||[]).filter(p=>p.on).map(p=>`<div class="promo"><b>${esc(p.t)}</b><div>${esc(p.d||'')}</div></div>`).join('');
   $('menu').innerHTML = SECCIONES.map(s=>`<section class="menu-section" id="${s.k}"><div class="section-title-row"><span class="category-image section-art${s.k==='tortas'?' tortas-image':''}"><img src="images/${IMAGENES_CATEGORIA[s.k]}" alt="Ilustración: ${s.t}"></span><div><h2>${s.t}</h2>${s.nota?`<p class="nota">${s.nota}</p>`:''}</div></div>`+
    s.items.map(i=>{const ag=E.agotados[slug((i.sectionKey||s.k)+i.n)];
-    return `<div class="it ${ag?'ag':''}"><div class="row"><span class="n">${i.n}</span>${ag?'<span class="tg">Agotado</span>':''}<span class="f"></span><span class="p">$${i.p}</span></div>${i.d?`<div class="d">${i.d}</div>`:''}</div>`}).join('')+'</section>').join('');
+    return `<div class="it ${ag?'ag':''}"><div class="row"><span class="n">${esc(i.n)}</span>${ag?'<span class="tg">Agotado</span>':''}<span class="f"></span><span class="p">$${esc(i.p)}</span></div>${i.d?`<div class="d">${esc(i.d)}</div>`:''}</div>`}).join('')+'</section>').join('');
   const nav=$('nav'), links=[...nav.querySelectorAll('a')];
   const sections=SECCIONES.map(section=>document.getElementById(section.k));
   let activeId=null;

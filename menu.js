@@ -99,10 +99,10 @@ Agua de fruta natural|48
 Jarra de agua|88
 Botella de agua|25`)},
 ];
-const NEGOCIO = { nombre:'Los Antojos del Patrón', sub:'Chalupas Poblanas', tel:'2212343629', tel2:'2218381966',
+const NEGOCIO = { nombre:'Los Antojos del Patrón', sub:'Chalupas Poblanas', tel:'2221050793', tel2:'2218381966',
   maps:'https://maps.app.goo.gl/2DZF3NqC922XCCN36?g_st=aw', correo:'el.secreto.eventos@gmail.com' };
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
-const ESTADO0 = { agotados:{}, insumos:[], promos:[] };
+const ESTADO0 = { agotados:{}, insumos:[], promos:[], menu:null };
 async function cargarEstado(pin){
   try{ const r = await fetch('/api/estado', pin ? {headers:{'x-pin':pin}} : undefined); if(r.ok){ const j = await r.json(); return {...ESTADO0, ...j}; } }catch(e){}
   try{ return {...ESTADO0, ...JSON.parse(localStorage.getItem('antojos_estado')||'{}')}; }catch(e){ return {...ESTADO0}; }

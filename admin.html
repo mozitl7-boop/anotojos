@@ -14,18 +14,24 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--am);outline-off
 table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:left;font-size:15px}
 th{color:var(--mu);font-weight:600;font-size:13px}.low{color:var(--ro);font-weight:700}.ok{color:var(--ok)}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.bar input{flex:1;min-width:110px}
+.bar select{background:#0f0d0c;border:1px solid var(--ln);border-radius:8px;padding:9px;min-width:0}
+.products-table{display:block;overflow-x:auto}.products-table input{width:100%;min-width:100px}.products-table td:first-child{min-width:180px}.products-table td:nth-child(2){width:110px}.products-table td:nth-child(3){min-width:240px}
 .msg{position:fixed;left:12px;right:12px;bottom:12px;background:var(--card);border:1px solid var(--am);padding:10px 14px;border-radius:8px}
 .hide{display:none}.mu{color:var(--mu);font-size:14px}.num{width:84px}
 #qr{background:#fff;padding:14px;display:inline-block;border-radius:8px}
 @media print{body *{visibility:hidden}#qrp,#qrp *{visibility:visible}#qrp{position:absolute;left:0;top:0;width:100%;text-align:center;color:#000}}
 </style></head><body><main>
-<section id="login"><h1>Administración</h1><p class="mu">Ingresa el PIN del negocio.</p>
+<section id="login"><h1>Administración</h1><p class="mu">Ingresa el PIN del negocio para gestionar el menú.</p>
 <div class="bar"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="PIN"><button class="b p" id="entrar">Entrar</button></div></section>
 <section id="app" class="hide">
 <h1>Los Antojos del Patrón</h1>
-<div class="tabs" role="tablist"><button data-t="inv" class="on">Inventario</button><button data-t="pla">Platillos agotados</button><button data-t="pro">Promociones</button><button data-t="qr">Código QR</button></div>
+<div class="tabs" role="tablist"><button data-t="menu" class="on">Productos y precios</button><button data-t="inv">Inventario</button><button data-t="pla">Platillos agotados</button><button data-t="pro">Promociones</button><button data-t="qr">Código QR</button></div>
 
-<div id="t-inv"><div id="alerta" class="mu"></div>
+<div id="t-menu"><p class="mu">Edita productos, precios y descripciones. Guarda para actualizar el menú público.</p>
+<div class="bar"><select id="menuCategory" aria-label="Categoría del menú"></select><button class="b" id="addProduct">Añadir producto</button><button class="b p" id="saveMenu">Guardar menú</button></div>
+<div class="products-table"><table><thead><tr><th>Producto</th><th>Precio</th><th>Descripción</th><th></th></tr></thead><tbody id="menuProducts"></tbody></table></div></div>
+
+<div id="t-inv" class="hide"><div id="alerta" class="mu"></div>
 <div class="bar"><input id="ni" placeholder="Insumo (ej. Arrachera)" aria-label="Nombre del insumo"><input id="nu" class="num" placeholder="Unidad" aria-label="Unidad"><input id="ns" class="num" type="number" min="0" placeholder="Stock" aria-label="Stock"><input id="nm" class="num" type="number" min="0" placeholder="Mínimo" aria-label="Mínimo"><button class="b p" id="addi">Agregar</button></div>
 <table><thead><tr><th>Insumo</th><th>Stock</th><th>Mín.</th><th></th></tr></thead><tbody id="tb"></tbody></table>
 <p class="mu" id="vacio">Aún no hay insumos. Agrega el primero arriba.</p></div>
@@ -52,24 +58,74 @@ async function guardar(){
   localStorage.setItem('antojos_estado',JSON.stringify(E));
   try{const r=await fetch('/api/estado',{method:'POST',headers:{'Content-Type':'application/json','x-pin':PIN},body:JSON.stringify(E)});
     if(r.ok){msg('Cambios publicados');$('est').textContent='Publicado en el menú';return true}
-    if(r.status===401){msg('PIN incorrecto');return false}}catch(e){}
+    if(r.status===401){msg('PIN incorrecto');$('est').textContent='No publicado';return false}
+    if(r.status!==404&&r.status!==503){msg(`No se pudieron publicar los cambios (HTTP ${r.status})`);$('est').textContent='Error al publicar';return false}}catch(e){}
   msg('Guardado solo en este dispositivo. Conecta la base de datos para publicar.');$('est').textContent='Sin publicar';return false}
 $('entrar').onclick=async()=>{PIN=$('pin').value;
   try{const r=await fetch('/api/estado',{method:'POST',headers:{'Content-Type':'application/json','x-pin':PIN,'x-verificar':'1'}});
     if(r.status===401)return msg('PIN incorrecto');remoto=r.ok}catch(e){}
   if(!remoto&&!PIN)return msg('Escribe un PIN');
-  E=await cargarEstado(PIN);$('login').classList.add('hide');$('app').classList.remove('hide');$('url').value=location.origin+'/';
-  pintar();gen()};
+  E=await cargarEstado(PIN);
+  E.menu=MENU.map(section=>{
+    const saved=Array.isArray(E.menu)?E.menu.find(item=>item.k===section.k):null;
+    return {...section,items:saved&&Array.isArray(saved.items)?saved.items.map(item=>({...item})):section.items.map(item=>({...item}))};
+  });
+  $('login').classList.add('hide');$('app').classList.remove('hide');$('url').value=location.origin+'/';
+  pintar();pintarMenu();gen()};
 $('pin').onkeydown=e=>{if(e.key==='Enter')$('entrar').click()};
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  ['inv','pla','pro','qr'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t))});
+  ['menu','inv','pla','pro','qr'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t))});
 function pintar(){
   $('tb').innerHTML=E.insumos.map((i,x)=>`<tr><td>${esc(i.n)} <span class="mu">${esc(i.u||'')}</span></td><td class="${i.s<=i.m?'low':'ok'}"><button class="b" data-a="-1" data-x="${x}" aria-label="Restar">−</button> ${i.s} <button class="b" data-a="1" data-x="${x}" aria-label="Sumar">+</button></td><td>${i.m}</td><td><button class="b" data-d="${x}">Quitar</button></td></tr>`).join('');
   $('vacio').classList.toggle('hide',E.insumos.length>0);
   const bajos=E.insumos.filter(i=>i.s<=i.m);$('alerta').innerHTML=bajos.length?`<span class="low">Por surtir: ${bajos.map(i=>esc(i.n)).join(', ')}</span>`:'';
   const q=$('bus').value.toLowerCase();
-  $('tp').innerHTML=MENU.flatMap(s=>s.items.map(i=>({k:slug(s.k+i.n),n:i.n,s:s.t}))).filter(i=>i.n.toLowerCase().includes(q)).map(i=>`<tr><td>${esc(i.n)}<div class="mu">${i.s}</div></td><td><label><input type="checkbox" data-k="${i.k}" ${E.agotados[i.k]?'checked':''}> Agotado</label></td></tr>`).join('');
+  $('tp').innerHTML=E.menu.flatMap(s=>s.items.map(i=>({k:slug(s.k+i.n),n:i.n,s:s.t}))).filter(i=>i.n.toLowerCase().includes(q)).map(i=>`<tr><td>${esc(i.n)}<div class="mu">${esc(i.s)}</div></td><td><label><input type="checkbox" data-k="${i.k}" ${E.agotados[i.k]?'checked':''}> Agotado</label></td></tr>`).join('');
   $('tpr').innerHTML=E.promos.map((p,x)=>`<tr><td><b>${esc(p.t)}</b><div class="mu">${esc(p.d||'')}</div></td><td><label><input type="checkbox" data-p="${x}" ${p.on?'checked':''}> Activa</label></td><td><button class="b" data-q="${x}">Quitar</button></td></tr>`).join('')||'<tr><td class="mu">Sin promociones.</td></tr>'}
+function pintarMenu(){
+  const category=$('menuCategory'), selected=category.value||E.menu[0].k;
+  category.innerHTML=E.menu.map(section=>`<option value="${esc(section.k)}">${esc(section.t)}</option>`).join('');
+  category.value=selected;
+  const section=E.menu.find(item=>item.k===category.value);
+  $('menuProducts').innerHTML=section.items.map(item=>`<tr data-id="${slug(section.k+item.n)}"><td><input data-field="n" aria-label="Nombre del producto" value="${esc(item.n)}"></td><td><input data-field="p" type="number" min="0" step="0.01" aria-label="Precio" value="${esc(item.p)}"></td><td><input data-field="d" aria-label="Descripción" value="${esc(item.d||'')}"></td><td><button class="b" data-remove-product>Quitar</button></td></tr>`).join('')||'<tr><td colspan="4" class="mu">No hay productos en esta categoría.</td></tr>';
+}
+$('menuCategory').onchange=pintarMenu;
+$('addProduct').onclick=()=>{
+  const row=document.createElement('tr');
+  row.innerHTML='<td><input data-field="n" aria-label="Nombre del producto" placeholder="Producto nuevo"></td><td><input data-field="p" type="number" min="0" step="0.01" aria-label="Precio" placeholder="0"></td><td><input data-field="d" aria-label="Descripción" placeholder="Descripción opcional"></td><td><button class="b" data-remove-product>Quitar</button></td>';
+  $('menuProducts').appendChild(row);
+  row.querySelector('[data-field="n"]').focus();
+};
+$('menuProducts').addEventListener('click',e=>{
+  if(e.target.closest('[data-remove-product]'))e.target.closest('tr').remove();
+});
+$('saveMenu').onclick=async()=>{
+  const section=E.menu.find(item=>item.k===$('menuCategory').value);
+  const rows=[...$('menuProducts').querySelectorAll('tr')].filter(row=>row.querySelector('[data-field="n"]'));
+  const items=[],keys=new Set();
+  for(const row of rows){
+    const n=row.querySelector('[data-field="n"]').value.trim();
+    const price=row.querySelector('[data-field="p"]').value;
+    const p=Number(price),d=row.querySelector('[data-field="d"]').value.trim();
+    if(!n)return msg('Cada producto necesita un nombre');
+    if(price===''||!Number.isFinite(p)||p<0)return msg(`Revisa el precio de ${n}`);
+    const key=slug(section.k+n);
+    if(keys.has(key))return msg('No puede haber productos repetidos en la categoría');
+    keys.add(key);
+    const oldKey=row.dataset.id;
+    if(oldKey&&oldKey!==key&&E.agotados[oldKey]){E.agotados[key]=true;delete E.agotados[oldKey]}
+    items.push({n,p,d});
+  }
+  const newKeys=new Set(items.map(item=>slug(section.k+item.n)));
+  section.items.forEach(item=>{
+    const oldKey=slug(section.k+item.n);
+    if(!newKeys.has(oldKey))delete E.agotados[oldKey];
+  });
+  section.items=items;
+  const saved=await guardar();
+  pintar();pintarMenu();
+  if(saved)$('est').textContent='Menú actualizado';
+};
 $('app').addEventListener('click',e=>{const d=e.target.dataset;
   if(d.a){const i=E.insumos[d.x];i.s=Math.max(0,i.s+Number(d.a))}
   else if(d.d!==undefined)E.insumos.splice(d.d,1);
