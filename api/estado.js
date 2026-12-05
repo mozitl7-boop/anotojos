@@ -69,11 +69,24 @@ module.exports = async (req, res) => {
         menu = row && row.datos ? row.datos.menu || null : null;
       }
       const datos = { agotados: b.agotados || {}, promos: (b.promos || []).slice(0, 20), insumos: (b.insumos || []).slice(0, 500), menu };
-      const r = await fetch(T, { method: 'POST', headers: { ...H, Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ id: 1, datos, actualizado: new Date().toISOString() }) });
+      const r = await fetch(T + '?on_conflict=id&select=id,datos,actualizado', {
+        method: 'POST',
+        headers: { ...H, Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify({ id: 1, datos, actualizado: new Date().toISOString() })
+      });
       if (!r.ok) {
         const error = await errorSupabase(r);
         console.error('Supabase estado_menu upsert failed', { status: r.status, code: error.code, message: error.message });
         return res.status(502).json({ error: error.message, code: error.code });
+      }
+      let savedRows;
+      try { savedRows = await r.json(); } catch (e) {
+        console.error('Supabase estado_menu upsert returned no confirmation');
+        return res.status(502).json({ error: 'Supabase no confirmó el guardado. Intenta de nuevo.' });
+      }
+      if (!Array.isArray(savedRows) || !savedRows.some(row => row && Number(row.id) === 1)) {
+        console.error('Supabase estado_menu upsert returned no matching row');
+        return res.status(502).json({ error: 'Supabase no confirmó el guardado. Intenta de nuevo.' });
       }
       return res.status(200).json({ ok: true });
     }
