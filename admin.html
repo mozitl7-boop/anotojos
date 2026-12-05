@@ -45,7 +45,7 @@ th{color:var(--mu);font-weight:600;font-size:13px}.low{color:var(--ro);font-weig
 <div id="t-qr" class="hide"><p class="mu">Imprime este código y colócalo en las mesas, el mostrador y la entrada.</p>
 <div class="bar"><input id="url" aria-label="Dirección del menú"><button class="b p" id="gen">Generar</button><button class="b" onclick="print()">Imprimir</button></div>
 <div id="qrp"><h2 style="margin:8px 0">Escanea y mira nuestro menú</h2><div id="qr"></div><p>Los Antojos del Patrón · #NoMeVeasPregúntame</p></div></div>
-<p><button class="b p" id="pub">Publicar cambios</button> <span class="mu" id="est"></span></p>
+<p><button class="b p" id="pub">Guardar y publicar</button> <span class="mu" id="est"></span></p>
 </section>
 <div class="msg hide" id="msg" role="status"></div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -144,5 +144,5 @@ $('addi').onclick=()=>{const n=$('ni').value.trim();if(!n)return msg('Escribe el
   E.insumos.push({n,u:$('nu').value.trim(),s:Number($('ns').value)||0,m:Number($('nm').value)||0});['ni','nu','ns','nm'].forEach(i=>$(i).value='');pintar();guardar()};
 $('addp').onclick=()=>{const t=$('pt').value.trim();if(!t)return msg('Escribe el título');E.promos.push({t,d:$('pd').value.trim(),on:true});$('pt').value=$('pd').value='';pintar();guardar()};
 function gen(){$('qr').innerHTML='';new QRCode($('qr'),{text:$('url').value,width:240,height:240,correctLevel:QRCode.CorrectLevel.M})}
-$('gen').onclick=gen;$('pub').onclick=guardar;
+$('gen').onclick=gen;$('pub').onclick=()=>{if(!$('t-menu').classList.contains('hide'))return $('saveMenu').click();return guardar()};
 </script></body></html>
